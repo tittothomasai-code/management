@@ -71,6 +71,32 @@ try{for(const width of [390,1920]){
  const restored=await page.evaluate(()=>G.cam.position.toArray());position.forEach((v,i)=>assert.ok(Math.abs(v-restored[i])<1e-6));
  await page.evaluate(async()=>{const dd=window.DDCAB||await import('./ddcab.js?v=r2');dd.open();});await page.locator('#ddc [data-bha-context]').click();await page.waitForFunction(()=>G.bhaBuilder.active);await page.keyboard.press('Escape');await page.waitForFunction(()=>!G.bhaBuilder.active);assert.equal(await page.locator('#ddc').isVisible(),true);
  await page.evaluate(()=>{window.DDCAB.close();(window.GX?.start||window.dwStart).show();});await page.locator('#start .tiles > button').first().waitFor();const menu=await page.locator('#start .tiles > button').allTextContents();assert.match(menu[0],/Plan/);assert.match(menu[1],/Drill/);
+ await page.locator('#stMenuBtn').click();
+ const viewerPromise=context.waitForEvent('page');
+ await page.getByRole('menuitem',{name:'Seam 3D',exact:true}).click();
+ const viewer=await viewerPromise;
+ await viewer.waitForURL(preview+'/seam-3d/');
+ await viewer.locator('canvas').waitFor();
+ await viewer.waitForFunction(()=>document.querySelector('canvas').width>300);
+ assert.equal(await viewer.locator('#fallback').isHidden(),true);
+ assert.equal(await viewer.locator('.measure strong').textContent(),'2.00 m');
+ for(const id of ['section','target','roof','reset']) {
+   await viewer.locator('#'+id).click();
+ }
+ assert.equal(await viewer.locator('#orbit').getAttribute('aria-pressed'),'true');
+ assert.equal(await viewer.locator('#target').getAttribute('aria-pressed'),'false');
+ assert.equal(await viewer.locator('#roof').getAttribute('aria-pressed'),'false');
+ assert.equal(await viewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ const seam=await viewer.evaluate(async()=>{
+  const m=await import('./model.mjs');
+  return m.roof(7,5)-m.target(7,5);
+ });
+ assert.ok(Math.abs(seam-2)<1e-10);
+ await viewer.locator('#target').click();await viewer.locator('#roof').click();
+ await viewer.screenshot({path:'release-evidence/seam-3d-'+width+'.png'});
+ await viewer.close();
+ await page.locator('#stMenuBtn').click();
+ results.push({width,check:'Seam 3D game launcher, 3D canvas, 2 m offset, view and layer controls'});
  await page.screenshot({path:'release-evidence/menu-'+width+'.png'});assert.deepEqual(errors,[]);results.push({width,check:'Actual game and DD BHA open/restore; Plan-before-Drill preserved'});
  await page.locator('#start .tiles > button').first().click();await page.locator('#start .tiles [data-go="edm"]').click();
  await page.locator('#edmdrb').click();await page.waitForFunction(()=>window.GX?.edmmap?.fieldCheck?.report());
