@@ -104,6 +104,8 @@ function start() {
   line(targetGroup,[[mx-1.2,b,measureZ],[mx+1.2,b,measureZ]],0xffffff);
   const labels=[[$('r'),roof],[$('t'),target],[$('f'),floor]];
   const initial={theta:.34,phi:.68,zoom:1};
+  const minZoom=.6, maxZoom=4, zoomStep=1.25;
+  const zoomIn=$('zoom-in'), zoomOut=$('zoom-out'), zoomLevel=$('zoom-level');
   let state={...initial},mode='orbit',queued=false;
   function invalidate(){if(queued)return;queued=true;requestAnimationFrame(draw);}
   function draw(){
@@ -119,6 +121,10 @@ function start() {
     camera.lookAt(0,-3,0);camera.updateMatrixWorld();
     renderer.setSize(w,h,false);
     renderer.render(scene,camera);
+    zoomIn.disabled=state.zoom>=maxZoom;
+    zoomOut.disabled=state.zoom<=minZoom;
+    const displayedZoom=Math.round(state.zoom*100)+'%';
+    if(zoomLevel.value!==displayedZoom)zoomLevel.value=displayedZoom;
     for(const [el,fn] of labels){
       const v=new T.Vector3(markX+1.65,fn(markX,Z),Z+.7).project(camera);
       el.style.left=((v.x+1)*w/2)+'px';el.style.top=((1-v.y)*h/2 + (el.id==='r'?-5:el.id==='f'?5:0))+'px';
@@ -142,9 +148,20 @@ function start() {
   $('target').onclick=()=>{targetGroup.visible=!targetGroup.visible;hiddenBand.visible=!targetGroup.visible;$('target').setAttribute('aria-pressed',String(targetGroup.visible));invalidate();};
   const pointers=new Map(), cvs=renderer.domElement;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-  const zoom=(step)=>{state.zoom=clamp(state.zoom*step,.6,4);invalidate();};
+  const zoom=step=>{
+    state.zoom=clamp(state.zoom*step,minZoom,maxZoom);
+    invalidate();
+  };
+  zoomIn.onclick=()=>zoom(zoomStep);
+  zoomOut.onclick=()=>zoom(1/zoomStep);
+  let pinched=false;
   cvs.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0018));},{passive:false});
-  cvs.addEventListener('pointerdown',e=>{cvs.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);});
+  cvs.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    cvs.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pointers.size>1)pinched=true;
+  });
   cvs.addEventListener('pointermove',e=>{
     const old=pointers.get(e.pointerId); if(!old)return;
     const pt=[e.clientX,e.clientY];
@@ -152,14 +169,17 @@ function start() {
       const other=[...pointers].find(([id])=>id!==e.pointerId)[1];
       const dist=p=>Math.hypot(p[0]-other[0],p[1]-other[1]);
       if(dist(old)>0)zoom(dist(pt)/dist(old));
-    } else if(pointers.size===1 && mode==='orbit'){
+    } else if(pointers.size===1 && !pinched && mode==='orbit'){
       state.theta-=.009*(pt[0]-old[0]);
       state.phi=clamp(state.phi+.008*(pt[1]-old[1]),-.14,1.47);
       invalidate();
     }
     pointers.set(e.pointerId,pt);
   });
-  for(const ev of ['pointerup','pointercancel','lostpointercapture'])cvs.addEventListener(ev,e=>pointers.delete(e.pointerId));
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])cvs.addEventListener(ev,e=>{
+    pointers.delete(e.pointerId);
+    if(!pointers.size)pinched=false;
+  });
   new ResizeObserver(invalidate).observe(host);
   invalidate();
 }

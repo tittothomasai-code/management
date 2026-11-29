@@ -84,6 +84,34 @@ try{for(const width of [390,1920]){
  await viewer.waitForFunction(()=>document.querySelector('canvas').width>300);
  assert.equal(await viewer.locator('#fallback').isHidden(),true);
  assert.equal(await viewer.locator('.measure strong').textContent(),'2.00 m');
+ const canvas=viewer.locator('#view canvas');
+ const readZoom=(value)=>viewer.waitForFunction(v=>document.querySelector('#zoom-level')?.value===v,value);
+ const box=await canvas.boundingBox();
+ const clip={x:box.x+box.width*.2,y:box.y+box.height*.28,width:box.width*.6,height:box.height*.44};
+ await viewer.locator('#zoom-in').waitFor();
+ await readZoom('100%');
+ const capture=()=>viewer.screenshot({clip});
+ const beforeZoom=await capture();
+ const changeZoom=(id)=>width<520?viewer.locator('#'+id).tap():viewer.locator('#'+id).click();
+ await changeZoom('zoom-in');await readZoom('125%');
+ assert.notDeepEqual(await capture(),beforeZoom);
+ await changeZoom('zoom-out');await readZoom('100%');
+ const beforeGesture=await capture();
+ if(width<520){
+   const session=await context.newCDPSession(viewer);
+   const x=box.x+box.width/2,y=box.y+box.height/2;
+   const fingers=r=>[{x:x-r,y,id:0},{x:x+r,y,id:1}];
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers(32)});
+   await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingers(48)});
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await session.detach();
+ }else{
+   await canvas.hover();await viewer.mouse.wheel(0,-135);
+ }
+ await viewer.waitForFunction(()=>parseInt(document.querySelector('#zoom-level').value,10)>100);
+ assert.notDeepEqual(await capture(),beforeGesture);
+ assert.equal(await viewer.evaluate(()=>visualViewport.scale),1);
+ await viewer.locator('#reset').click();await readZoom('100%');
  for(const id of ['section','target','roof','reset']) {
    await viewer.locator('#'+id).click();
  }
@@ -100,7 +128,7 @@ try{for(const width of [390,1920]){
  await viewer.screenshot({path:'release-evidence/seam-3d-'+width+'.png'});
  await viewer.close();
  await page.locator('#start .tiles [data-go="back"]').click();
- results.push({width,check:'Seam 3D Drill tab launcher, 3D canvas, 2 m offset, view and layer controls'});
+ results.push({width,check:'Seam 3D Drill tab launcher, 3D canvas, 2 m offset, tap and gesture zoom on the model, view and layer controls'});
  await page.screenshot({path:'release-evidence/menu-'+width+'.png'});assert.deepEqual(errors,[]);results.push({width,check:'Actual game and DD BHA open/restore; Plan-before-Drill preserved'});
  await page.locator('#start .tiles > button').first().click();await page.locator('#start .tiles [data-go="edm"]').click();
  await page.locator('#edmdrb').click();await page.waitForFunction(()=>window.GX?.edmmap?.fieldCheck?.report());
