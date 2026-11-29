@@ -110,7 +110,7 @@ function start() {
     queued=false;
     const {clientWidth:w,clientHeight:h}=host; if(!w||!h)return;
     const aspect=w/h;
-    const vertical=Math.max(41, 148/aspect)/state.zoom;
+    const vertical=Math.max(41, (w<520?138:148)/aspect)/state.zoom;
     const horizontal=vertical*aspect;
     Object.assign(camera,{left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2});
     camera.updateProjectionMatrix();
@@ -121,7 +121,7 @@ function start() {
     renderer.render(scene,camera);
     for(const [el,fn] of labels){
       const v=new T.Vector3(markX+1.65,fn(markX,Z),Z+.7).project(camera);
-      el.style.left=((v.x+1)*w/2)+'px';el.style.top=((1-v.y)*h/2)+'px';
+      el.style.left=((v.x+1)*w/2)+'px';el.style.top=((1-v.y)*h/2 + (el.id==='r'?-5:el.id==='f'?5:0))+'px';
       el.hidden=Math.abs(v.x)>.85||Math.abs(v.y)>.94||(el.id==='t'&&!targetGroup.visible);
     }
     // At low zoom or on a narrow screen use the legend rather than overlapping labels.
