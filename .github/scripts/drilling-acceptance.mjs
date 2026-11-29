@@ -71,9 +71,13 @@ try{for(const width of [390,1920]){
  const restored=await page.evaluate(()=>G.cam.position.toArray());position.forEach((v,i)=>assert.ok(Math.abs(v-restored[i])<1e-6));
  await page.evaluate(async()=>{const dd=window.DDCAB||await import('./ddcab.js?v=r2');dd.open();});await page.locator('#ddc [data-bha-context]').click();await page.waitForFunction(()=>G.bhaBuilder.active);await page.keyboard.press('Escape');await page.waitForFunction(()=>!G.bhaBuilder.active);assert.equal(await page.locator('#ddc').isVisible(),true);
  await page.evaluate(()=>{window.DDCAB.close();(window.GX?.start||window.dwStart).show();});await page.locator('#start .tiles > button').first().waitFor();const menu=await page.locator('#start .tiles > button').allTextContents();assert.match(menu[0],/Plan/);assert.match(menu[1],/Drill/);
- await page.locator('#stMenuBtn').click();
+ assert.equal(await page.locator('#seam3dEntry,#stSeam3d,#setSeam3d,script[src*="seam-3d/launch.js"]').count(),0);
+ assert.equal(await page.locator('#start .tiles [data-go="seam3d"]').count(),0);
+ await page.locator('#start .tiles [data-go="grp:drill"]').click();
+ const seamTile=page.locator('#start .tiles [data-go="seam3d"]');
+ assert.match(await seamTile.innerText(),/Seam 3D/);
  const viewerPromise=context.waitForEvent('page');
- await page.getByRole('menuitem',{name:'Seam 3D',exact:true}).click();
+ await seamTile.click();
  const viewer=await viewerPromise;
  await viewer.waitForURL(preview+'/seam-3d/');
  await viewer.locator('canvas').waitFor();
@@ -95,8 +99,8 @@ try{for(const width of [390,1920]){
  await viewer.locator('#target').click();await viewer.locator('#roof').click();
  await viewer.screenshot({path:'release-evidence/seam-3d-'+width+'.png'});
  await viewer.close();
- await page.locator('#stMenuBtn').click();
- results.push({width,check:'Seam 3D game launcher, 3D canvas, 2 m offset, view and layer controls'});
+ await page.locator('#start .tiles [data-go="back"]').click();
+ results.push({width,check:'Seam 3D Drill tab launcher, 3D canvas, 2 m offset, view and layer controls'});
  await page.screenshot({path:'release-evidence/menu-'+width+'.png'});assert.deepEqual(errors,[]);results.push({width,check:'Actual game and DD BHA open/restore; Plan-before-Drill preserved'});
  await page.locator('#start .tiles > button').first().click();await page.locator('#start .tiles [data-go="edm"]').click();
  await page.locator('#edmdrb').click();await page.waitForFunction(()=>window.GX?.edmmap?.fieldCheck?.report());
