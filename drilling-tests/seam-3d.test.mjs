@@ -26,3 +26,20 @@ test('an unknown start module stops the release instead of modifying it',()=>{
  assert.throws(()=>patchSeam3dGameHtml('<body>unsupported</body>'),/start module/);
  assert.throws(()=>patchSeam3dStartJs('unknown'),/Drill list/);
 });
+
+test('demo plan advances in measured-distance order, lands and stays 2 m below local roof',async()=>{
+  const {STATIONS,LAND,LENGTH,station,phase,dipAt}=await import('../drilling/seam-3d/plan.mjs');
+  assert.ok(LENGTH>101&&LENGTH<125);
+  assert.ok(STATIONS.slice(1).every((p,i)=>p.metres>STATIONS[i].metres&&p.x>STATIONS[i].x));
+  assert.ok(dipAt(0).belowRoof<0);
+  assert.equal(phase(LAND),'Landing in the sweet zone');
+  for(let i=0;i<=70;i++){
+    const p=LAND+(1-LAND)*i/70,q=station(p);
+    const dip=dipAt(p);
+    assert.ok(Math.abs(dip.belowRoof-2)<.002);
+    assert.ok(Math.abs(dip.apparent)<=dip.trueDip+1e-9);
+    assert.ok(dip.down.y<=0&&dip.trueDip>=0&&dip.trueDip<15);
+    assert.ok(Math.abs(q.metres-p*LENGTH)<1e-9);
+  }
+  assert.equal(phase(1),'End of demo plan');
+});
