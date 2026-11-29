@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFile } from 'node:fs/promises';
 import { floor,roof,target,targetTop,targetBottom,EXTENT } from '../drilling/seam-3d/model.mjs';
-import {patchSeam3dGameHtml} from './install-seam-3d.mjs';
+import {patchSeam3dGameHtml,patchSeam3dStartJs} from './install-seam-3d.mjs';
 test('target remains two vertical metres below the local roof everywhere, within the seam', () => {
  for (let x=-EXTENT.x/2; x<=EXTENT.x/2;x+=.5) for (let z=-EXTENT.z/2;z<=EXTENT.z/2;z+=.5) {
   assert.ok(Math.abs(roof(x,z)-target(x,z)-2)<1e-12);
@@ -10,12 +9,20 @@ test('target remains two vertical metres below the local roof everywhere, within
   assert.ok(roof(x,z)>targetTop(x,z)&&targetBottom(x,z)>floor(x,z));
  }
 });
-test('game launcher is additive and idempotent',async()=>{
- const src=await readFile(new URL('../drilling/index.html',import.meta.url),'utf8');
+test('removes old launchers and updates only the start module URL',()=>{
+ const src='<div id="hudTools">\n<a id="seam3dEntry" href="./seam-3d/">Seam 3D</a><button>Keep</button></div><script type="module" src="./start.js?v=old"></script><script src="./seam-3d/launch.js?v=1" defer></script>';
  const out=patchSeam3dGameHtml(src);
+ assert.equal(out,'<div id="hudTools"><button>Keep</button></div><script type="module" src="./start.js?v=seam-drill-v1"></script>');
  assert.equal(patchSeam3dGameHtml(out),out);
- assert.match(out,/id="seam3dEntry" href=".\/seam-3d\/" target="_blank"/);
- assert.match(out,/seam-3d\/launch.js/);
- assert.equal(out.replace(/\n<a id="seam3dEntry".*?<\/a>/,'').replace(/<script src=".\/seam-3d\/launch.js\?v=1" defer><\/script>\n/,''),src);
 });
-test('unknown production entry stops rather than overwriting launcher',()=>assert.throws(()=>patchSeam3dGameHtml('<body>unsupported</body>'),/Tools menu/));
+test('adds a native Drill tile and launches in a new tab only',()=>{
+ const input="const LEAF=()=>({drill:[hasSave()&&['continue'],['sim']]});\n if(go=='sim'){ST.menu='sim';return render()}";
+ const out=patchSeam3dStartJs(input);
+ assert.match(out,/drill:\[\['seam3d'/);
+ assert.match(out,/window.open\(new URL\('\.\/seam-3d\/',location.href\),'_blank','noopener,noreferrer'\)/);
+ assert.equal(patchSeam3dStartJs(out),out);
+});
+test('an unknown start module stops the release instead of modifying it',()=>{
+ assert.throws(()=>patchSeam3dGameHtml('<body>unsupported</body>'),/start module/);
+ assert.throws(()=>patchSeam3dStartJs('unknown'),/Drill list/);
+});
