@@ -46,8 +46,11 @@ floor or approach conflict, and a bad zone cannot count as a successful landing.
 Surface edits preserve flown history. An edited surface that conflicts with the
 current bit is flagged rather than teleporting it.
 
-The visual corridor uses spinning circular guides, holographic rectangular target
-frames and moving chevrons, with a directional arrow and dashed runout at landing.
+The visual corridor uses stationary rounded-rectangle highway-in-the-sky gates
+that taper toward the landing window, with holographic target frames and moving
+chevrons, plus a directional arrow and dashed runout at landing. Upcoming gates
+glow ice-cyan, the next gate pulses brighter, passed gates fade to emerald, and
+the landing frame turns coral when the sweet-zone tolerance is missed.
 The sweet-zone plane is perpendicular to the selected entry tangent. In surface
 mode its inclination comes from the local N/E bed gradient along the chosen
 azimuth. The final spline tangent is constrained to that inclination and heading;
@@ -73,7 +76,7 @@ A labelled interactive 2D fallback supports numeric editing if WebGL is unavaila
 ## Verification and release
 
 `directional-simulation.test.mjs`, `directional-reservoir.test.mjs`,
-`directional-landing.test.mjs` and `directional-surface-probe.test.mjs` provide 25 tests covering
+`directional-landing.test.mjs`, `directional-corridor.test.mjs` and `directional-surface-probe.test.mjs` provide 28 tests covering
 spacing, exact targets/tangents, immutable flight history, measured/partial pipe
 lengths and coverage, complete flight, 3D surface changes, corner fitting, floor
 entry between endpoints, entry heading, manual runout rejection, rollback, all six analytic surface gradients,
